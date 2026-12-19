@@ -1,0 +1,205 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TORMENTOR — Command Centre</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b0d12;color:#edf1f8;font-family:system-ui,Arial,sans-serif}
+main{max-width:850px;margin:auto;padding:25px 16px}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #283143;padding-bottom:18px}
+.brand{font-size:21px;font-weight:850;letter-spacing:4px}
+.status{color:#8ed8b2;font-size:12px}
+h1{font-size:34px;margin-bottom:5px}
+.muted{color:#9aa6b8}
+.panel{background:#151b27;border:1px solid #283143;border-radius:14px;padding:17px;margin:18px 0}
+h2{font-size:16px}
+#chat{height:280px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.msg{padding:11px 13px;border-radius:12px;max-width:90%;white-space:pre-wrap}
+.bot{background:#222c3e;align-self:flex-start}
+.user{background:#34436a;align-self:flex-end}
+input,textarea,select{background:#0e121b;color:white;border:1px solid #344052;border-radius:9px;padding:11px;font:inherit}
+textarea{width:100%;resize:vertical}
+button{background:#293650;color:white;border:1px solid #465675;border-radius:9px;padding:10px 14px;font:inherit}
+.primary{background:#91aaff;color:#101522;border:0;font-weight:bold}
+.row{display:flex;gap:8px;margin-top:10px}
+.row input{flex:1;min-width:0}
+.task{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #283143}
+.task span{flex:1}
+.done{text-decoration:line-through;color:#9aa6b8}
+label{display:block;color:#9aa6b8;font-size:13px;margin:12px 0 5px}
+select{width:100%}
+small{color:#9aa6b8}
+@media(max-width:550px){h1{font-size:29px}.row{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div>
+<div class="brand">TORMENTOR</div>
+<small>PROJECT TORMENTOR / BUILD 0.1</small>
+</div>
+<div class="status">● LOCAL MODE</div>
+</header>
+
+<h1>At your command.</h1>
+<p class="muted">Your personal command centre.</p>
+
+<section class="panel">
+<h2>Conversation</h2>
+<div id="chat">
+<div class="msg bot">Tormentor systems online.
+
+I'm currently running in demo mode. My live AI connection hasn't been installed yet.</div>
+</div>
+<div class="row">
+<textarea id="message" rows="2" placeholder="Give Tormentor a command..."></textarea>
+<button class="primary" onclick="send()">Send</button>
+</div>
+<div class="row">
+<button onclick="voice()">Voice input</button>
+<button onclick="clearChat()">Clear chat</button>
+</div>
+<p id="voiceStatus"><small>Voice input depends on browser support.</small></p>
+</section>
+
+<section class="panel">
+<h2>Task dashboard</h2>
+<div id="tasks"></div>
+<div class="row">
+<input id="newTask" placeholder="Add a task...">
+<button class="primary" onclick="addTask()">Add</button>
+</div>
+</section>
+
+<section class="panel">
+<h2>Assistant configuration</h2>
+<label>Personality</label>
+<select id="personality">
+<option>Casual, witty and composed</option>
+<option>Professional and concise</option>
+<option>Analytical and detailed</option>
+</select>
+<label>Autonomy level</label>
+<select id="autonomy">
+<option>Level 1 — Respond only</option>
+<option>Level 2 — Suggest plans</option>
+<option selected>Level 3 — Plan and request approval</option>
+</select>
+<p class="muted"><small>External actions are not connected. Consequential actions will require your approval when integrations are added.</small></p>
+</section>
+
+<section class="panel">
+<h2>System status</h2>
+<p>Interface: <span class="status">Ready</span></p>
+<p>Task storage: <span class="status">Ready</span></p>
+<p>Live AI model: Not connected</p>
+<p>External integrations: Not connected</p>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+let tasks=JSON.parse(localStorage.getItem("tormentor_tasks")||"[]");
+let history=JSON.parse(localStorage.getItem("tormentor_history")||"[]");
+
+function save(){
+localStorage.setItem("tormentor_tasks",JSON.stringify(tasks));
+localStorage.setItem("tormentor_history",JSON.stringify(history));
+}
+
+function renderTasks(){
+$("tasks").innerHTML="";
+tasks.forEach((task,i)=>{
+const row=document.createElement("div");
+row.className="task";
+const check=document.createElement("input");
+check.type="checkbox";
+check.checked=task.done;
+check.onchange=()=>{tasks[i].done=check.checked;save();renderTasks()};
+const name=document.createElement("span");
+name.textContent=task.text;
+if(task.done)name.className="done";
+const remove=document.createElement("button");
+remove.textContent="Remove";
+remove.onclick=()=>{tasks.splice(i,1);save();renderTasks()};
+row.append(check,name,remove);
+$("tasks").append(row);
+});
+}
+
+function renderChat(){
+$("chat").innerHTML="";
+const welcome=document.createElement("div");
+welcome.className="msg bot";
+welcome.textContent="Tormentor systems online.\\n\\nDemo mode: live AI is not connected yet.";
+$("chat").append(welcome);
+history.forEach(item=>{
+const el=document.createElement("div");
+el.className="msg "+item.role;
+el.textContent=item.text;
+$("chat").append(el);
+});
+$("chat").scrollTop=$("chat").scrollHeight;
+}
+
+function respond(text){
+const t=text.toLowerCase();
+if(t.includes("hello")||t.includes("hey"))return "Tormentor here. What are we working on?";
+if(t.includes("help"))return "I can manage your local task list. Live AI capabilities are coming in a later build.";
+if(t.includes("task"))return "You have "+tasks.length+" tasks, with "+tasks.filter(x=>!x.done).length+" unfinished.";
+if(t.includes("who are you"))return "I am Tormentor, your personal assistant prototype.";
+return "Command received. My live AI brain isn't connected yet, so I can't properly answer that just yet.";
+}
+
+function send(){
+const text=$("message").value.trim();
+if(!text)return;
+history.push({role:"user",text});
+history.push({role:"bot",text:respond(text)});
+$("message").value="";
+save();
+renderChat();
+}
+
+function addTask(){
+const text=$("newTask").value.trim();
+if(!text)return;
+tasks.push({text,done:false});
+$("newTask").value="";
+save();
+renderTasks();
+}
+
+function clearChat(){
+history=[];
+save();
+renderChat();
+}
+
+function voice(){
+const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!Speech){$("voiceStatus").textContent="Voice recognition is not supported in this browser.";return;}
+const r=new Speech();
+r.lang="en-IN";
+r.onstart=()=>$("voiceStatus").textContent="Listening...";
+r.onresult=e=>$("message").value=e.results[0][0].transcript;
+r.onerror=()=>$("voiceStatus").textContent="Microphone unavailable or permission denied.";
+r.start();
+}
+
+$("message").addEventListener("keydown",e=>{
+if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}
+});
+
+$("personality").onchange=()=>localStorage.setItem("tormentor_personality",$("personality").value);
+$("autonomy").onchange=()=>localStorage.setItem("tormentor_autonomy",$("autonomy").value);
+
+renderTasks();
+renderChat();
+</script>
+</body>
+</html>
